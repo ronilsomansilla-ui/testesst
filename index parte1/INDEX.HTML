@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plano de Trabalho – Completo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .btn { padding: .5rem .75rem; border-radius: .5rem; color: #fff; font-weight: 600; }
+    .btn-primary { background: #2563eb; } .btn-primary:hover { background:#1d4ed8; }
+    .btn-green { background:#16a34a; } .btn-green:hover { background:#15803d; }
+    .btn-gray { background:#374151; } .btn-gray:hover { background:#1f2937; }
+    .btn-yellow { background:#f59e0b; } .btn-yellow:hover { background:#d97706; }
+    .btn-red { background:#dc2626; } .btn-red:hover { background:#b91c1c; }
+    .badge { font-size:.75rem; padding:.125rem .375rem; border-radius:.375rem; }
+    .badge-green { background:#dcfce7; color:#166534; }
+    .badge-yellow { background:#fef9c3; color:#854d0e; }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen p-6">
+  <div class="max-w-7xl mx-auto">
+    <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
+      <h1 class="text-2xl font-bold">📋 Plano de Trabalho</h1>
+      <div class="flex gap-2 mt-2 sm:mt-0">
+        <button onclick="openSheetInBrowser()" class="btn btn-gray">📊 Abrir Planilha</button>
+        <button onclick="manualSync()" class="btn btn-primary">🔄 Atualizar</button>
+        <span id="lastSync" class="text-xs text-gray-500 self-center"></span>
+      </div>
+    </header>
+
+    <!-- Equipe -->
+    <section class="mb-8">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-xl font-semibold">Equipe</h2>
+        <button onclick="showCollaboratorModal()" class="btn btn-green">+ Novo colaborador</button>
+      </div>
+      <div id="team-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- Atividades -->
+    <section class="mb-8">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-xl font-semibold">Atividades</h2>
+        <button onclick="showActivityModal()" class="btn btn-primary">+ Nova atividade</button>
+      </div>
+      <div id="activities-list" class="space-y-3"></div>
+    </section>
+
+    <!-- Calendário -->
+    <section>
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-xl font-semibold">Calendário</h2>
+        <div class="flex items-center gap-2">
+          <button class="btn btn-gray" onclick="changeMonth(-1)">◀</button>
+          <div id="monthLabel" class="font-semibold"></div>
+          <button class="btn btn-gray" onclick="changeMonth(1)">▶</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-7 gap-2 text-sm font-medium text-gray-600 mb-2">
+        <div class="text-center">Dom</div><div class="text-center">Seg</div><div class="text-center">Ter</div>
+        <div class="text-center">Qua</div><div class="text-center">Qui</div><div class="text-center">Sex</div>
+        <div class="text-center">Sáb</div>
+      </div>
+      <div id="calendar" class="grid grid-cols-7 gap-2"></div>
+    </section>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-4 py-2 rounded shadow"></div>
+  <div id="overlay" class="hidden fixed inset-0 bg-black/40"></div>
+
+  <!-- Modal Colaborador -->
+  <div id="collaboratorModal" class="hidden fixed inset-0 flex items-center justify-center z-50">
+    <div class="bg-white rounded-xl shadow p-6 w-full max-w-md">
+      <h2 id="collabModalTitle" class="text-lg font-bold mb-4">Novo Colaborador</h2>
+      <form id="collabForm" class="space-y-3">
+        <input type="hidden" id="collabId">
+        <input id="collabName" placeholder="Nome" class="w-full p-2 border rounded"/>
+        <input id="collabRole" placeholder="Cargo" class="w-full p-2 border rounded"/>
+        <input id="collabPhoto" placeholder="URL da foto" class="w-full p-2 border rounded"/>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeCollaboratorModal()" class="btn btn-gray">Cancelar</button>
+          <button type="submit" class="btn btn-green">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Atividade -->
+  <div id="activityModal" class="hidden fixed inset-0 flex items-center justify-center z-50">
+    <div class="bg-white rounded-xl shadow p-6 w-full max-w-md">
+      <h2 id="activityModalTitle" class="text-lg font-bold mb-4">Nova Atividade</h2>
+      <form id="activityForm" class="space-y-3">
+        <input type="hidden" id="activityId">
+        <input id="activityTitle" placeholder="Título" class="w-full p-2 border rounded"/>
+        <textarea id="activityDesc" placeholder="Descrição" class="w-full p-2 border rounded"></textarea>
+        <select id="activityCollab" class="w-full p-2 border rounded"></select>
+        <input id="activityDate" type="date" class="w-full p-2 border rounded"/>
+        <select id="activityStatus" class="w-full p-2 border rounded">
+          <option>Pendente</option>
+          <option>Em andamento</option>
+          <option>Concluído</option>
+        </select>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeActivityModal()" class="btn btn-gray">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const WEB_APP_URL = "<?= ScriptApp.getService().getUrl() ?>";
+    const SHEET_ID = "1nUa5yhKGbMvVjcLkXWkeYdtotk9aEQG-rYnuHF0Ist4"; 
+
+    let colaboradores = [];
+    let atividades = [];
+    let currentDate = new Date();
+
+    function showToast(msg){const t=document.getElementById("toast");t.textContent=msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),3000);}
+
+    async function loadDataFromSheet(){
+      try{
+        const res=await fetch(WEB_APP_URL);
+        const data=await res.json();
+        colaboradores=data.colaboradores||[];
+        atividades=data.atividades||[];
+        renderTeam();renderActivities();renderCalendar();
+        document.getElementById("lastSync").textContent="Atualizado em "+new Date().toLocaleTimeString();
+      }catch(e){console.error(e);showToast("Erro ao carregar dados");}
+    }
+
+    async function postJSON(payload){
+      try{
+        const res=await fetch(WEB_APP_URL,{method:"POST",body:JSON.stringify(payload),headers:{"Content-Type":"application/json"}});
+        const d=await res.json();
+        return d.ok;
+      }catch(e){console.error(e);return false;}
+    }
+
+    function manualSync(){loadDataFromSheet();}
+    function openSheetInBrowser(){window.open("https://docs.google.com/spreadsheets/d/"+SHEET_ID,"_blank");}
+
+    function renderTeam(){
+      const list=document.getElementById("team-list");list.innerHTML="";
+      colaboradores.forEach(c=>{
+        const div=document.createElement("div");
+        div.className="bg-white p-4 rounded shadow";
+        div.innerHTML=`<h3 class="font-bold">${c.name}</h3><p>${c.role}</p>
+          <div class="flex gap-2 mt-2">
+            <button class="btn btn-yellow" onclick="editCollaborator('${c.id}')">✏️</button>
+            <button class="btn btn-red" onclick="deleteCollaborator('${c.id}')">🗑️</button>
+          </div>`;
+        list.appendChild(div);
+      });
+    }
+
+    function renderActivities(){
+      const list=document.getElementById("activities-list");list.innerHTML="";
+      atividades.forEach(a=>{
+        const colab=colaboradores.find(c=>c.id==a.collaboratorId);
+        const div=document.createElement("div");
+        div.className="bg-white p-4 rounded shadow";
+        div.innerHTML=`<h3 class="font-bold">${a.title}</h3>
+          <p>${a.description}</p>
+          <p><strong>Responsável:</strong> ${colab?colab.name:"—"}</p>
+          <span class="badge ${a.status==="Concluído"?"badge-green":"badge-yellow"}">${a.status}</span>
+          <div class="flex gap-2 mt-2">
+            <button class="btn btn-yellow" onclick="editActivity('${a.id}')">✏️</button>
+            <button class="btn btn-red" onclick="deleteActivity('${a.id}')">🗑️</button>
+          </div>`;
+        list.appendChild(div);
+      });
+    }
+
+    function renderCalendar(){
+      const cal=document.getElementById("calendar");cal.innerHTML="";
+      const monthLabel=document.getElementById("monthLabel");
+      const year=currentDate.getFullYear(),month=currentDate.getMonth();
+      monthLabel.textContent=currentDate.toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+      const firstDay=new Date(year,month,1).getDay();
+      const daysInMonth=new Date(year,month+1,0).getDate();
+      for(let i=0;i<firstDay;i++) cal.appendChild(document.createElement("div"));
+      for(let d=1;d<=daysInMonth;d++){
+        const div=document.createElement("div");
+        div.className="bg-white rounded shadow p-1 text-center";
+        div.textContent=d;
+        cal.appendChild(div);
+      }
+    }
+    function changeMonth(delta){currentDate.setMonth(currentDate.getMonth()+delta);renderCalendar();}
+
+    // ==== CRUD Colaboradores ====
+    function showCollaboratorModal(){document.getElementById("collaboratorModal").classList.remove("hidden");}
+    function closeCollaboratorModal(){document.getElementById("collaboratorModal").classList.add("hidden");}
+    document.getElementById("collabForm").onsubmit=async e=>{
+      e.preventDefault();
+      const id=document.getElementById("collabId").value||Date.now().toString();
+      const payload={type:"colaborador",id,name:document.getElementById("collabName").value,role:document.getElementById("collabRole").value,photo:document.getElementById("collabPhoto").value};
+      if(await postJSON(payload)){showToast("Colaborador salvo!");closeCollaboratorModal();loadDataFromSheet();}
+      else showToast("Erro ao salvar colaborador");
+    };
+    function editCollaborator(id){
+      const c=colaboradores.find(x=>x.id==id);
+      if(!c) return;
+      document.getElementById("collabId").value=c.id;
+      document.getElementById("collabName").value=c.name;
+      document.getElementById("collabRole").value=c.role;
+      document.getElementById("collabPhoto").value=c.photo;
+      showCollaboratorModal();
+    }
+    async function deleteCollaborator(id){
+      if(confirm("Excluir colaborador?")){
+        if(await postJSON({type:"delete-colaborador",id})){showToast("Excluído!");loadDataFromSheet();}
+      }
+    }
+
+    // ==== CRUD Atividades ====
+    function showActivityModal(){populateActivityCollab();document.getElementById("activityModal").classList.remove("hidden");}
+    function closeActivityModal(){document.getElementById("activityModal").classList.add("hidden");}
+    function populateActivityCollab(){
+      const sel=document.getElementById("activityCollab");sel.innerHTML="";
+      colaboradores.forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.name;sel.appendChild(o);});
+    }
+    document.getElementById("activityForm").onsubmit=async e=>{
+      e.preventDefault();
+      const id=document.getElementById("activityId").value||Date.now().toString();
+      const payload={type:"atividade",id,title:document.getElementById("activityTitle").value,
+        description:document.getElementById("activityDesc").value,collaboratorId:document.getElementById("activityCollab").value,
+        date:document.getElementById("activityDate").value,status:document.getElementById("activityStatus").value};
+      if(await postJSON(payload)){showToast("Atividade salva!");closeActivityModal();loadDataFromSheet();}
+      else showToast("Erro ao salvar atividade");
+    };
+    function editActivity(id){
+      const a=atividades.find(x=>x.id==id);
+      if(!a) return;
+      document.getElementById("activityId").value=a.id;
+      document.getElementById("activityTitle").value=a.title;
+      document.getElementById("activityDesc").value=a.description;
+      populateActivityCollab();
+      document.getElementById("activityCollab").value=a.collaboratorId;
+      document.getElementById("activityDate").value=a.date;
+      document.getElementById("activityStatus").value=a.status;
+      showActivityModal();
+    }
+    async function deleteActivity(id){
+      if(confirm("Excluir atividade?")){
+        if(await postJSON({type:"delete-atividade",id})){showToast("Atividade excluída!");loadDataFromSheet();}
+      }
+    }
+
+    loadDataFromSheet();
+  </script>
+</body>
+</html>
